@@ -10,6 +10,7 @@ import {
   useHostContext,
   usePluginData,
   usePluginAction,
+  useHostNavigation,
 } from "@paperclipai/plugin-sdk/ui";
 import { marked } from "marked";
 
@@ -358,6 +359,17 @@ const STYLES = `
   font-size: 15px;
 }
 .ac-no-agent-icon { font-size: 40px; opacity: 0.3; }
+.ac-sidebar-label-collapsed {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 `;
 
 let stylesInjected = false;
@@ -650,15 +662,45 @@ export function AgentChatPage({ context }) {
 // ---------------------------------------------------------------------------
 // Sidebar link — navigates to the full chat page
 // ---------------------------------------------------------------------------
+function MessageSquareIcon() {
+  return h("svg", {
+    "aria-hidden": true,
+    width: 16,
+    height: 16,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 2,
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    style: { display: "block", flexShrink: 0 },
+  }, h("path", { d: "M21 15a4 4 0 0 1-4 4H7l-4 4V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" }));
+}
+
 export function AgentChatSidebarLink({ context }) {
   injectStyles();
+  const hostNavigation = useHostNavigation();
+  const linkRef = useRef(null);
+  const [isCollapsed, setIsCollapsed] = useState(false);
   const prefix = context?.companyPrefix;
   const href = prefix ? `/${prefix}/agent-chat` : "/agent-chat";
   const isActive = typeof window !== "undefined" && window.location.pathname === href;
 
+  useEffect(() => {
+    const sidebar = linkRef.current?.closest("aside");
+    if (!sidebar || typeof ResizeObserver === "undefined") return;
+    const update = () => setIsCollapsed(sidebar.getBoundingClientRect().width <= 80);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(sidebar);
+    return () => observer.disconnect();
+  }, []);
+
   return h("a", {
-    href,
+    ...hostNavigation.linkProps("/agent-chat"),
+    ref: linkRef,
     "aria-current": isActive ? "page" : undefined,
+    title: isCollapsed ? "Agent Chat" : undefined,
     style: {
       display: "flex",
       alignItems: "center",
@@ -669,11 +711,11 @@ export function AgentChatSidebarLink({ context }) {
       color: "inherit",
       textDecoration: "none",
       borderRadius: "6px",
-      background: isActive ? "var(--color-bg-selected, rgba(59,130,246,0.1))" : "transparent",
+      background: isActive ? "var(--accent)" : "transparent",
       transition: "background 0.1s",
     },
   },
-    h("span", { style: { fontSize: "15px" } }, "\uD83D\uDCAC"),
-    h("span", null, "Agent Chat"),
+    h(MessageSquareIcon),
+    h("span", { className: isCollapsed ? "ac-sidebar-label-collapsed" : undefined }, "Agent Chat"),
   );
 }
